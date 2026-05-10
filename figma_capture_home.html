@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>x2notion</title>
+  <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --panel: #ffffff;
+      --muted: #6d7077;
+      --text: #141518;
+      --border: #d9dce3;
+      --accent: #111827;
+      --panel-soft: #eef0f4;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .window {
+      width: min(1180px, 100%);
+      min-height: 680px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 14px 44px rgba(15, 23, 42, 0.12);
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      gap: 16px;
+    }
+    .left {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field label {
+      font-size: 13px;
+      color: #3f4350;
+    }
+    .field input {
+      width: 100%;
+      height: 36px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0 10px;
+      font-size: 13px;
+      background: #fff;
+    }
+    .field.wide { grid-column: 1 / -1; }
+    .buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 2px;
+    }
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      color: #3a3f4d;
+      font-size: 13px;
+    }
+    h2 {
+      margin: 4px 0 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .console {
+      flex: 1;
+      min-height: 250px;
+      background: var(--panel-soft);
+      border-radius: 10px;
+      padding: 10px;
+      border: 1px solid #e1e5eb;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #20242d;
+      line-height: 1.45;
+      overflow: auto;
+    }
+    .right {
+      background: #f2f4f7;
+      border: 1px solid #e1e5eb;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .yaml {
+      min-height: 320px;
+      border: 1px solid #d6dbe3;
+      border-radius: 8px;
+      background: #fff;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #1f2937;
+      white-space: pre;
+      overflow: auto;
+    }
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <main class="window">
+    <section class="left">
+      <h1>x2notion</h1>
+      <p class="subtitle">X API only returns recent tweets on this plan. Older tweets may not be available here.</p>
+
+      <div class="grid">
+        <div class="field"><label>X Bearer Token</label><input type="password" value="••••••••••••••••••••••" /></div>
+        <div class="field"><label>Notion Token</label><input type="password" value="••••••••••••••••••••••" /></div>
+        <div class="field wide"><label>Notion Database URL</label><input type="text" value="https://www.notion.so/31c622a50d8180a197b2df16c4ac8b2e" /></div>
+        <div class="field"><label>X Username</label><input type="text" value="thisisgrey" /></div>
+        <div class="field"><label>From (YYYY or YYYY-MM or YYYY-MM-DD)</label><input type="text" value="2025-12" /></div>
+        <div class="field"><label>To (YYYY or YYYY-MM or YYYY-MM-DD)</label><input type="text" value="2025-12" /></div>
+      </div>
+
+      <div class="buttons">
+        <button class="primary">Run Import</button>
+        <button>Cancel</button>
+        <button>Restart Backend</button>
+      </div>
+
+      <div class="stats">
+        <span>Status: Idle</span>
+        <span>Imported: 0</span>
+        <span>Skipped: 0</span>
+        <span>Policy: Not validated</span>
+      </div>
+
+      <h2>Console Log</h2>
+      <div class="console">[11:04:22] Backend started at 127.0.0.1:8765
+[11:04:23] Validated Notion URL
+[11:04:23] Selection policy valid
+[11:04:24] Ready to run import</div>
+    </section>
+
+    <aside class="right">
+      <h2>Selection Logic (YAML)</h2>
+      <div class="yaml">version: 1
+policy:
+  quoted_tweets:
+    mode: include_original_and_quote
+  media_priority:
+    prefer_media: true
+    max_media_per_tweet: 4
+  dedupe:
+    strategy: tweet_id
+    notion_property: Tweet ID</div>
+
+      <div class="buttons">
+        <button>Validate</button>
+        <button>Restore Default</button>
+        <button>Copy Policy + Instructions</button>
+      </div>
+
+      <p class="note">How this works: the import behavior is fully controlled by this YAML policy. Keep key names unchanged, edit values, validate, then run.</p>
+    </aside>
+  </main>
+</body>
+</html>

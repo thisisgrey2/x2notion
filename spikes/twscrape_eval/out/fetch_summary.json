@@ -1,0 +1,12 @@
+{
+  "db": "spikes/twscrape_eval/accounts.db",
+  "username": "thisisgrey",
+  "date_from": "2022-01-01",
+  "date_to": "2022-12-31",
+  "known_id": "1605548805595824129",
+  "fetched_total": 0,
+  "kept_in_date_range": 0,
+  "found_known_id": false,
+  "raw_jsonl": "spikes/twscrape_eval/out/raw.jsonl",
+  "normalized_jsonl": "spikes/twscrape_eval/out/normalized.jsonl"
+}
