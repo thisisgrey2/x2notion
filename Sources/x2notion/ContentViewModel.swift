@@ -109,10 +109,13 @@ final class ContentViewModel: ObservableObject {
                 let baseURL = try await BackendProcessManager.shared.ensureStarted()
                 var req = URLRequest(url: baseURL.appending(path: "/jobs/\(jobID)/cancel"))
                 req.httpMethod = "POST"
-                _ = try await URLSession.shared.data(for: req)
+                let (data, response) = try await URLSession.shared.data(for: req)
+                guard !Task.isCancelled, currentJobID == jobID else { return }
+                try ensureHTTP200(response: response, data: data)
                 statusText = "Cancelling"
                 await pollJob(baseURL: baseURL, jobID: jobID)
             } catch {
+                guard !Task.isCancelled, currentJobID == jobID else { return }
                 isRunning = false
                 statusText = "Failed"
                 alertMessage = readableError(error)
@@ -224,6 +227,7 @@ final class ContentViewModel: ObservableObject {
         while !Task.isCancelled {
             do {
                 let status = try await fetchJobStatus(baseURL: baseURL, jobID: jobID, sinceIndex: nextLogIndex)
+                guard !Task.isCancelled, currentJobID == jobID else { return }
                 prependLogs(status.progressLogs)
                 nextLogIndex = status.nextLogIndex
 
@@ -254,6 +258,7 @@ final class ContentViewModel: ObservableObject {
                     statusText = "Unknown"
                 }
             } catch {
+                guard !Task.isCancelled, currentJobID == jobID else { return }
                 statusText = "Failed"
                 isRunning = false
                 currentJobID = nil

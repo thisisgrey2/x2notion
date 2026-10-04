@@ -187,15 +187,16 @@ class XArchiveTweetSource(TweetSource):
             if not normalized.get("id"):
                 continue
 
-            if self.importer.policy.selection.respect_date_range and not is_in_date_range(
+            in_range = not self.importer.policy.selection.respect_date_range or is_in_date_range(
                 normalized, dt_from, dt_to
-            ):
-                continue
-            tweets_in_date_range += 1
+            )
+            if in_range:
+                tweets_in_date_range += 1
 
             if normalized.get("referenced_tweets"):
+                # Replies supply studio links, even across a date-range boundary.
                 replies.append(normalized)
-            else:
+            elif in_range:
                 posts.append(normalized)
 
         posts = [
@@ -205,6 +206,12 @@ class XArchiveTweetSource(TweetSource):
                 tweet, clean_tweet_text(tweet.get("text", ""))
             )
         ]
+
+        post_ids = {post["id"] for post in posts}
+        replies = [reply for reply in replies if any(
+            ref.get("type") == "replied_to" and ref.get("id") in post_ids
+            for ref in reply.get("referenced_tweets", [])
+        )]
 
         if self.importer.policy.selection.respect_date_range:
             self.importer.log(
@@ -216,7 +223,7 @@ class XArchiveTweetSource(TweetSource):
         self.importer.log(f"Tweets loaded from archive: {total_tweets_seen}")
         self.importer.log(f"Tweets in date range: {tweets_in_date_range}")
         self.importer.log(f"Top-level posts in range: {len(posts)}")
-        self.importer.log(f"Replies in range: {len(replies)}")
+        self.importer.log(f"Replies available for selected posts: {len(replies)}")
         if total_tweets_seen > 0 and tweets_in_date_range == 0:
             self.importer.log(
                 "Warning: all archive tweets were outside the selected date range. "
@@ -491,11 +498,11 @@ class Importer:
 
             for tweet in tweets:
                 self.check_cancelled()
-                if self.policy.selection.respect_date_range and not is_in_date_range(
+                in_range = not self.policy.selection.respect_date_range or is_in_date_range(
                     tweet, dt_from, dt_to
-                ):
-                    continue
-                tweets_in_date_range += 1
+                )
+                if in_range:
+                    tweets_in_date_range += 1
 
                 media_urls = []
                 for key in tweet.get("attachments", {}).get("media_keys", []):
@@ -509,7 +516,7 @@ class Importer:
 
                 if tweet.get("referenced_tweets"):
                     replies.append(tweet)
-                else:
+                elif in_range:
                     posts.append(tweet)
 
             meta = payload.get("meta", {})
@@ -517,7 +524,7 @@ class Importer:
             if not next_token:
                 break
 
-            if dt_from:
+            if self.policy.selection.respect_date_range and dt_from:
                 oldest_in_page = min(parse_tweet_datetime(t["created_at"]) for t in tweets)
                 if oldest_in_page < dt_from:
                     break
@@ -530,6 +537,12 @@ class Importer:
             )
         ]
 
+        post_ids = {post["id"] for post in posts}
+        replies = [reply for reply in replies if any(
+            ref.get("type") == "replied_to" and ref.get("id") in post_ids
+            for ref in reply.get("referenced_tweets", [])
+        )]
+
         if self.policy.selection.respect_date_range:
             self.log(
                 f"Date filter active: from={dt_from.isoformat() if dt_from else 'none'}, "
@@ -541,7 +554,7 @@ class Importer:
         self.log(f"Tweets in date range: {tweets_in_date_range}")
         self.log(f"Pages scanned: {pages_scanned}")
         self.log(f"Top-level posts in range: {len(posts)}")
-        self.log(f"Replies in range: {len(replies)}")
+        self.log(f"Replies available for selected posts: {len(replies)}")
         if total_tweets_seen > 0 and tweets_in_date_range == 0:
             self.log(
                 "Warning: all fetched tweets were outside the selected date range. "

@@ -3,7 +3,7 @@
 import re
 from urllib.parse import parse_qs, urlparse
 
-NOTION_HOSTS = {"notion.so", "www.notion.so", "notion.site", "www.notion.site"}
+NOTION_HOSTS = {"notion.so", "www.notion.so", "notion.site", "www.notion.site", "app.notion.com"}
 INVALID_URL_MESSAGE = (
     "Invalid Notion database URL. Open your database in Notion and paste that URL."
 )

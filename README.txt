@@ -16,9 +16,13 @@ Files:
 3. Launch:
    python3 app.py
 
+On machines where `python3` points to macOS/Xcode Python 3.9, create the virtualenv
+with Python 3.12 explicitly instead:
+`python3.12 -m venv .venv312`
+
 ## Run hybrid native app locally (SwiftUI + Python backend)
 1. Create / activate a virtual environment for backend dependencies:
-   python3 -m venv .venv312
+   python3.12 -m venv .venv312
    source .venv312/bin/activate
 2. Install backend dependencies:
    pip install -r requirements.txt

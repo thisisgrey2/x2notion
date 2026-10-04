@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 actor BackendProcessManager {
     static let shared = BackendProcessManager()
@@ -6,12 +7,32 @@ actor BackendProcessManager {
     private var process: Process?
     private var baseURL: URL?
     private var stderrPipe: Pipe?
+    private var startupTask: Task<URL, Error>?
+    private var startupID: UUID?
 
     func ensureStarted() async throws -> URL {
-        if let url = baseURL {
+        if let url = baseURL, process?.isRunning == true {
             return url
         }
+        if let startupTask {
+            return try await startupTask.value
+        }
 
+        stopProcess()
+        let id = UUID()
+        let task = Task { try await self.startBackend() }
+        startupID = id
+        startupTask = task
+        defer {
+            if startupID == id {
+                startupTask = nil
+                startupID = nil
+            }
+        }
+        return try await task.value
+    }
+
+    private func startBackend() async throws -> URL {
         let process = Process()
         let stdout = Pipe()
         let stderr = Pipe()
@@ -19,22 +40,46 @@ actor BackendProcessManager {
         process.standardOutput = stdout
         process.standardError = stderr
         process.executableURL = try resolvePythonExecutable()
-        process.arguments = [try resolveBackendScriptPath(), "--host", "127.0.0.1", "--port", "0"]
+        // Keep Python from writing bytecode caches inside the signed app bundle.
+        process.arguments = ["-B", try resolveBackendScriptPath(), "--host", "127.0.0.1", "--port", "0"]
 
         try process.run()
 
         self.process = process
         self.stderrPipe = stderr
+        stderr.fileHandleForReading.readabilityHandler = { handle in
+            // Drain stderr so an error-heavy backend cannot fill its pipe and block.
+            _ = handle.availableData
+        }
 
-        let startupData = try await readStartupLine(from: stdout.fileHandleForReading)
-        let startupURL = try parseStartupURL(from: startupData)
+        do {
+            let startupData = try await readStartupLine(from: stdout.fileHandleForReading)
+            try Task.checkCancellation()
+            let startupURL = try parseStartupURL(from: startupData)
 
-        self.baseURL = startupURL
-        return startupURL
+            self.baseURL = startupURL
+            return startupURL
+        } catch {
+            if self.process === process {
+                stopProcess()
+            }
+            throw error
+        }
     }
 
     func stop() {
-        process?.terminate()
+        startupTask?.cancel()
+        startupTask = nil
+        startupID = nil
+        stopProcess()
+    }
+
+    private func stopProcess() {
+        stderrPipe?.fileHandleForReading.readabilityHandler = nil
+        stderrPipe = nil
+        if process?.isRunning == true {
+            process?.terminate()
+        }
         process = nil
         baseURL = nil
     }
@@ -80,22 +125,38 @@ actor BackendProcessManager {
         throw NSError(domain: "Backend", code: 2, userInfo: [NSLocalizedDescriptionKey: "backend_api.py not found"]) 
     }
 
-    private func readStartupLine(from handle: FileHandle) async throws -> Data {
+    private func readStartupLine(from handle: FileHandle, timeoutSeconds: Double = 8.0) async throws -> Data {
         var buffer = Data()
-        let timeoutSeconds = 8.0
         let start = Date()
+        let descriptor = handle.fileDescriptor
+        let originalFlags = fcntl(descriptor, F_GETFL)
+        guard originalFlags != -1, fcntl(descriptor, F_SETFL, originalFlags | O_NONBLOCK) != -1 else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+        defer { _ = fcntl(descriptor, F_SETFL, originalFlags) }
+        var bytes = [UInt8](repeating: 0, count: 4096)
 
         while Date().timeIntervalSince(start) < timeoutSeconds {
-            let chunk = try handle.read(upToCount: 1) ?? Data()
-            if chunk.isEmpty {
-                try await Task.sleep(for: .milliseconds(10))
+            try Task.checkCancellation()
+            let count = bytes.withUnsafeMutableBytes { raw in
+                Darwin.read(descriptor, raw.baseAddress, raw.count)
+            }
+            if count < 0 {
+                let code = errno
+                if code == EINTR { continue }
+                guard code == EAGAIN || code == EWOULDBLOCK else {
+                    throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+                }
+                try await Task.sleep(for: .milliseconds(20))
                 continue
             }
-
-            if chunk == Data([0x0A]) { // newline
-                return buffer
+            guard count > 0 else {
+                throw NSError(domain: "Backend", code: 5, userInfo: [NSLocalizedDescriptionKey: "Backend exited before startup completed"])
             }
-            buffer.append(chunk)
+            buffer.append(contentsOf: bytes.prefix(count))
+            if let newline = buffer.firstIndex(of: 0x0A) {
+                return Data(buffer[..<newline])
+            }
         }
 
         throw NSError(domain: "Backend", code: 3, userInfo: [NSLocalizedDescriptionKey: "Backend startup timed out"]) 

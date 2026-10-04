@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+from __future__ import annotations
+
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -182,6 +184,8 @@ class TitlePolicyEvaluator:
     def studio_name_from_url(self, url: str | None) -> str | None:
         if not url:
             return None
+        if self._domain_for_compare(url) in self.policy.excluded_domains:
+            return None
         domain = urlparse(url).netloc.lower()
         if self.policy.strip_www:
             domain = domain.replace("www.", "")
@@ -326,6 +330,13 @@ def parse_policy_yaml(selection_policy_yaml: str | None) -> ImportPolicy:
             "title_extraction.url_resolution.on_failure",
         ),
     )
+
+    try:
+        re.compile(title.split_pattern)
+    except re.error as exc:
+        raise ValueError(
+            f"title_extraction.domain_cleanup.split_pattern contains invalid regex: {exc}"
+        ) from exc
 
     if title.fallback_source not in {"tweet_text"}:
         raise ValueError("title_extraction.fallback.source must be 'tweet_text'")

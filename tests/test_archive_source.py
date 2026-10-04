@@ -78,13 +78,15 @@ class ArchiveSourceTests(unittest.TestCase):
         importer = self._make_importer()
         source = XArchiveTweetSource(importer, FIXTURE_ARCHIVE_DIR)
         source.resolve_identity()
-        # Only include Jan 2024 day, should keep tweet 100 and drop 101.
+        # January selects the parent post, but its February reply supplies its link.
         posts, replies = source.fetch_posts_and_replies(
             dt_from=parse_tweet_datetime("2024-01-01T00:00:00.000Z"),
             dt_to=parse_tweet_datetime("2024-01-31T23:59:59.000Z"),
         )
         self.assertEqual([p["id"] for p in posts], ["100"])
-        self.assertEqual(len(replies), 0)
+        self.assertEqual([r["id"] for r in replies], ["101"])
+        linked = importer.match_studio_links(posts, replies)
+        self.assertEqual(linked[0]["studio_url"], "https://buff.ly/abc")
 
 
 if __name__ == "__main__":
