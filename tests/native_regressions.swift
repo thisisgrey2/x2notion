@@ -77,27 +77,27 @@ extension ContentViewModel {
         model.isRunning = true
         model.statusText = "Running"
 
-        let oldPoll = Task { await model.pollJob(baseURL: url, jobID: "job") }
+        let oldPoll = Task { await model.pollJob(backend: ImportBackend(baseURL: url), jobID: "job") }
         try await Task.sleep(for: .milliseconds(30))
         oldPoll.cancel()
         await oldPoll.value
         precondition(model.isRunning && model.currentJobID == "job")
         precondition(model.statusText == "Running" && model.alertMessage == nil)
 
-        await model.pollJob(baseURL: url, jobID: "job")
+        await model.pollJob(backend: ImportBackend(baseURL: url), jobID: "job")
         precondition(!model.isRunning && model.currentJobID == nil)
         precondition(model.statusText == "Done")
         precondition(model.importedCount == 2 && model.skippedCount == 3)
 
         model.currentJobID = "cancelled"
         model.isRunning = true
-        await model.pollJob(baseURL: url, jobID: "cancelled")
+        await model.pollJob(backend: ImportBackend(baseURL: url), jobID: "cancelled")
         precondition(model.statusText == "Cancelled" && !model.isRunning)
 
         model.currentJobID = "job"
         model.isRunning = true
         model.statusText = "Running"
-        let obsoletePoll = Task { await model.pollJob(baseURL: url, jobID: "job") }
+        let obsoletePoll = Task { await model.pollJob(backend: ImportBackend(baseURL: url), jobID: "job") }
         try await Task.sleep(for: .milliseconds(30))
         model.currentJobID = "replacement"
         await obsoletePoll.value
@@ -105,7 +105,7 @@ extension ContentViewModel {
         precondition(model.statusText == "Running")
 
         model.currentJobID = "error"
-        await model.pollJob(baseURL: url, jobID: "error")
+        await model.pollJob(backend: ImportBackend(baseURL: url), jobID: "error")
         precondition(model.statusText == "Failed" && !model.isRunning)
         precondition(model.alertMessage != nil && model.currentJobID == nil)
     }
@@ -123,6 +123,15 @@ extension ContentViewModel {
         let health = try JSONSerialization.jsonObject(with: data) as! [String: String]
         precondition(health["status"] == "ok")
         await BackendProcessManager.shared.stop()
+        let saved = ImportSettings(dateFrom: "2026-11-01", dateTo: "2026-11-30")
+        let defaults = try ImportCommand.Options([]).applying(to: saved)
+        precondition(defaults.dateFrom == saved.dateFrom && defaults.dateTo == saved.dateTo)
+        let options = try ImportCommand.Options(["--to", "2026-12-08", "--dry-run"])
+        let overrides = try options.applying(to: saved)
+        precondition(options.dryRun && overrides.dateFrom == saved.dateFrom && overrides.dateTo == "2026-12-08")
+        let now = ISO8601DateFormatter().date(from: "2027-01-15T12:00:00Z")!
+        let previous = try ImportCommand.Options(["--previous-month"]).applying(to: saved, now: now)
+        precondition(previous.dateFrom == "2026-12" && previous.dateTo == "2026-12")
         try await ContentViewModel.testPolling()
         print("Native regression checks passed")
     }

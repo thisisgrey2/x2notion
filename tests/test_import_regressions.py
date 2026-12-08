@@ -126,6 +126,23 @@ class ImportRegressionTests(unittest.TestCase):
         self.assertEqual(len(properties["Images"]["files"]), 4)
         self.assertEqual(importer.http.post.call_count, 2)
 
+    def test_dry_run_previews_new_posts_and_skips_existing_without_writes(self):
+        importer = self.make_importer()
+        importer._x_get = Mock(side_effect=[response({"data": {"id": "123"}}), response(page([
+            post("new", "2026-12-08T12:00:00.000Z", url="https://artist-example.com"),
+            post("existing", "2026-12-01T12:00:00.000Z"),
+        ]))])
+        importer.http = Mock()
+        importer.http.get.return_value = response({"properties": {"Tweet": {"type": "title"}}})
+        importer.http.post.return_value = response({"results": [{"properties": {
+            "Tweet ID": {"type": "rich_text", "rich_text": [{"plain_text": "existing"}]}
+        }}], "has_more": False})
+
+        self.assertEqual(importer.run("2026-12-01", "2026-12-08", dry_run=True),
+                         {"user_id": "123", "imported": 0, "skipped": 1, "would_import": 1})
+        self.assertEqual(importer.http.post.call_count, 1)
+        self.assertTrue(importer.http.post.call_args.args[0].endswith("/query"))
+
     def test_page_creation_uses_text_fallback_for_social_link(self):
         importer = self.make_importer()
         importer.http = Mock()

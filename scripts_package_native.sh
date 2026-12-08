@@ -45,10 +45,11 @@ fi
 rm -rf "$APP_BUNDLE"
 mkdir -p "$MACOS_DIR" "$BACKEND_DIR" "$RUNTIME_DIR"
 
-if [[ -f ".build/$SWIFT_CONFIGURATION/$APP_NAME" ]]; then
-  cp ".build/$SWIFT_CONFIGURATION/$APP_NAME" "$MACOS_DIR/$APP_NAME"
+SWIFT_BIN_DIR="$(swift build -c "$SWIFT_CONFIGURATION" --show-bin-path)"
+if [[ -f "$SWIFT_BIN_DIR/$APP_NAME" ]]; then
+  cp "$SWIFT_BIN_DIR/$APP_NAME" "$MACOS_DIR/$APP_NAME"
 else
-  echo "Swift binary not found at .build/$SWIFT_CONFIGURATION/$APP_NAME" >&2
+  echo "Swift binary not found at $SWIFT_BIN_DIR/$APP_NAME" >&2
   exit 1
 fi
 chmod +x "$MACOS_DIR/$APP_NAME"

@@ -18,11 +18,12 @@ class NativeRegressionTests(unittest.TestCase):
             # methods without exposing test-only APIs in the application.
             source = "\n".join((sources / name).read_text() for name in [
                 "BackendProcessManager.swift", "ContentViewModel.swift",
-                "Models.swift", "PolicyTemplate.swift",
+                "Models.swift", "PolicyTemplate.swift", "ImportSettings.swift",
+                "ImportBackend.swift", "ImportCommand.swift",
             ])
             # The probe never reads or writes the user's credentials.
             source += '''\n enum KeychainStore {
-                static func get(_ account: String) -> String { "" }
+                static func get(_ account: String, reportAccessError: Bool) throws -> String { "" }
                 static func set(_ value: String, for account: String) throws {}
             }\n'''
             source += (root / "tests" / "native_regressions.swift").read_text()

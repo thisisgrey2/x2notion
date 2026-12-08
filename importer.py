@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import calendar
+import fcntl
 import json
 import os
 import re
@@ -674,8 +675,7 @@ class Importer:
         self.log(f"Existing Tweet IDs in Notion: {len(existing_ids)}")
         return existing_ids
 
-    def create_page(self, title_prop, tweet):
-        self.check_cancelled()
+    def page_properties(self, title_prop, tweet):
         tweet_id = tweet["id"]
         text = clean_tweet_text(tweet["text"])
         created_at = tweet["created_at"]
@@ -716,6 +716,11 @@ class Importer:
                 ]
             }
 
+        return title, properties
+
+    def create_page(self, title_prop, tweet):
+        self.check_cancelled()
+        title, properties = self.page_properties(title_prop, tweet)
         r = self.http.post(
             "https://api.notion.com/v1/pages",
             headers=self.notion_headers,
@@ -726,9 +731,20 @@ class Importer:
             timeout=30,
         )
         r.raise_for_status()
-        self.log(f"Imported: {title} ({tweet_id})")
+        self.log(f"Imported: {title} ({tweet['id']})")
 
-    def run(self, date_from="", date_to=""):
+    def run(self, date_from="", date_to="", dry_run=False):
+        # Independent UI and CLI processes must serialize the duplicate check and writes.
+        lock_path = f"/tmp/x2notion-import-{os.getuid()}.lock"
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "rb") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as error:
+                raise RuntimeError("An x2notion import is already running.") from error
+            return self._run_import(date_from, date_to, dry_run)
+
+    def _run_import(self, date_from, date_to, dry_run):
         self.check_cancelled()
         dt_from, dt_to = parse_date_range(date_from, date_to)
         source = self._create_source()
@@ -745,6 +761,7 @@ class Importer:
 
         imported = 0
         skipped = 0
+        would_import = 0
 
         posts.sort(key=lambda t: t["created_at"])
 
@@ -754,12 +771,24 @@ class Importer:
                 skipped += 1
                 continue
 
-            self.create_page(title_prop, post)
-            imported += 1
+            if dry_run:
+                title, _ = self.page_properties(title_prop, post)
+                self.log(f"Would import: {title} ({post['id']})")
+                would_import += 1
+            else:
+                self.create_page(title_prop, post)
+                imported += 1
+            existing_ids.add(post["id"])
 
-        self.log(f"Done. Imported: {imported}, Skipped existing: {skipped}")
-        return {
+        if dry_run:
+            self.log(f"Dry run. Would import: {would_import}, Skipped existing: {skipped}")
+        else:
+            self.log(f"Done. Imported: {imported}, Skipped existing: {skipped}")
+        result = {
             "user_id": self.user_id,
             "imported": imported,
             "skipped": skipped,
         }
+        if dry_run:
+            result["would_import"] = would_import
+        return result

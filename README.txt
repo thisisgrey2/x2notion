@@ -29,6 +29,19 @@ with Python 3.12 explicitly instead:
 3. Launch native app:
    swift run x2notion
 
+## Command-line import (macOS)
+The bundle executable also runs imports without opening a window. First save the
+connection and policy in the app. Options only affect the current command.
+
+    dist-native/x2notion.app/Contents/MacOS/x2notion import
+    dist-native/x2notion.app/Contents/MacOS/x2notion import --previous-month
+    dist-native/x2notion.app/Contents/MacOS/x2notion import --from 2026-12-01 --to 2026-12-08 --dry-run
+
+Use `import --help` for every override. The CLI uses the app’s Keychain entries
+and saved settings, prints progress and totals, and exits nonzero on failure.
+It needs access to an unlocked Keychain. A dry run previews what would be
+imported without writing to Notion.
+
 ## Local backend API contract
 - `GET /health` -> `{"status":"ok"}`
 - `GET /selection-policy/default` -> `{"selection_policy_yaml":"..."}`

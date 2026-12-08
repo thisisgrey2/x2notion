@@ -152,6 +152,7 @@ def run_job(job_id, payload):
         result = importer.run(
             date_from=payload.get("date_from", ""),
             date_to=payload.get("date_to", ""),
+            dry_run=payload.get("dry_run", False),
         )
         JOB_STORE.update_state(job_id, "succeeded", result=result)
     except ImportCancelled as exc:
@@ -286,6 +287,8 @@ class APIHandler(BaseHTTPRequestHandler):
 
             try:
                 source_mode = validate_run_import_payload(body)
+                if not isinstance(body.get("dry_run", False), bool):
+                    raise ValueError("dry_run must be a boolean")
             except ValueError as exc:
                 self._send_error(HTTPStatus.BAD_REQUEST, str(exc))
                 return

@@ -36,7 +36,8 @@ enum KeychainStore {
         }
     }
 
-    static func get(_ account: String) -> String {
+    static func get(_ account: String, reportAccessError: Bool = false) throws -> String {
+        var accessError: OSStatus?
         for currentService in [service, legacyService] {
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
@@ -53,6 +54,17 @@ enum KeychainStore {
                let value = String(data: data, encoding: .utf8) {
                 return value
             }
+            if status != errSecSuccess && status != errSecItemNotFound {
+                accessError = status
+            }
+        }
+        if reportAccessError, let status = accessError {
+            let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
+            throw NSError(
+                domain: NSOSStatusErrorDomain,
+                code: Int(status),
+                userInfo: [NSLocalizedDescriptionKey: "Keychain access denied for \(account): \(reason)"]
+            )
         }
         return ""
     }
